@@ -10,30 +10,50 @@ import {
   ScrollView,
   Platform,
 } from 'react-native';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 
 let DateTimePicker;
 if (Platform.OS !== 'web') {
   DateTimePicker = require('@react-native-community/datetimepicker').default;
 }
-
-const Formulario = ({ modalVisible, cerrarModal, pacientes, setPacientes }) => {
-  const [paciente, setPaciente]     = useState('');
+const Formulario = ({
+  modalVisible,
+  cerrarModal,
+  pacientes,
+  setPacientes,
+  paciente: pacienteObj,
+  setPaciente: setPacienteObj
+}) => {
+  const [paciente, setPaciente] = useState('');
   const [propietario, setPropietario] = useState('');
-  const [email, setEmail]           = useState('');
-  const [telefono, setTelefono]     = useState('');
-  const [sintomas, setSintomas]     = useState('');
-
+  const [email, setEmail] = useState('');
+  const [telefono, setTelefono] = useState('');
+  const [sintomas, setSintomas] = useState('');
   const [selectedDate, setSelectedDate] = useState(new Date());
-  const [showPicker, setShowPicker]     = useState(false);
+  const [showPicker, setShowPicker] = useState(false);
+
+  useEffect(() => {
+    if (pacienteObj && Object.keys(pacienteObj).length > 0) {
+      setPaciente(pacienteObj.paciente);
+      setPropietario(pacienteObj.propietario);
+      setEmail(pacienteObj.email);
+      setTelefono(pacienteObj.telefono);
+      setSintomas(pacienteObj.sintomas);
+
+      if (pacienteObj.fecha) {
+        const [dia, mes, anio] = pacienteObj.fecha.split('/');
+        setSelectedDate(new Date(anio, mes - 1, dia));
+      }
+    }
+  }, [pacienteObj]);
 
   const formatearFecha = (date) =>
     date
       ? date.toLocaleDateString('es-MX', {
-          day: '2-digit',
-          month: '2-digit',
-          year: 'numeric',
-        })
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      })
       : '';
 
   const limpiarFormulario = () => {
@@ -44,17 +64,21 @@ const Formulario = ({ modalVisible, cerrarModal, pacientes, setPacientes }) => {
     setSelectedDate(new Date());
     setSintomas('');
     setShowPicker(false);
+    setPacienteObj({});
   };
+
   const handleCancelar = () => {
     limpiarFormulario();
     cerrarModal();
   };
+
   const onChangeDateNative = (event, date) => {
-    setShowPicker(Platform.OS === 'ios'); 
+    setShowPicker(Platform.OS === 'ios');
     if (date) setSelectedDate(date);
   };
+
   const onChangeDateWeb = (e) => {
-    const value = e.target.value; 
+    const value = e.target.value;
     if (value) {
       const [year, month, day] = value.split('-');
       setSelectedDate(new Date(year, month - 1, day));
@@ -73,8 +97,10 @@ const Formulario = ({ modalVisible, cerrarModal, pacientes, setPacientes }) => {
       Alert.alert('Error', 'Todos los campos son obligatorios');
       return;
     }
-    const nuevoPaciente = {
-      id: Date.now().toString(),
+
+    const editando = pacienteObj && pacienteObj.id;
+
+    const datosPaciente = {
       paciente,
       propietario,
       email,
@@ -82,7 +108,16 @@ const Formulario = ({ modalVisible, cerrarModal, pacientes, setPacientes }) => {
       fecha: formatearFecha(selectedDate),
       sintomas,
     };
-    setPacientes([...pacientes, nuevoPaciente]);
+    if (editando) {
+      datosPaciente.id = pacienteObj.id;
+      const pacientesActualizados = pacientes.map((p) =>
+        p.id === pacienteObj.id ? datosPaciente : p
+      );
+      setPacientes(pacientesActualizados);
+    } else {
+      datosPaciente.id = Date.now().toString();
+      setPacientes([...pacientes, datosPaciente]);
+    }
 
     limpiarFormulario();
     cerrarModal();
@@ -92,17 +127,14 @@ const Formulario = ({ modalVisible, cerrarModal, pacientes, setPacientes }) => {
     <Modal animationType="slide" visible={modalVisible}>
       <SafeAreaView style={styles.formulario}>
         <ScrollView>
-          {}
           <Text style={styles.titulo}>
-            Nueva <Text style={styles.tituloBold}>Cita</Text>
+            {pacienteObj?.id ? 'Editar' : 'Nueva'} <Text style={styles.tituloBold}>Cita</Text>
           </Text>
 
-          {}
           <Pressable style={styles.btnCancelar} onPress={handleCancelar}>
             <Text style={styles.btnCancelarTexto}>✕ Cancelar</Text>
           </Pressable>
 
-          {}
           <View style={styles.campo}>
             <Text style={styles.label}>Nombre del Paciente</Text>
             <TextInput
@@ -114,7 +146,6 @@ const Formulario = ({ modalVisible, cerrarModal, pacientes, setPacientes }) => {
             />
           </View>
 
-          {}
           <View style={styles.campo}>
             <Text style={styles.label}>Nombre del Propietario</Text>
             <TextInput
@@ -126,7 +157,6 @@ const Formulario = ({ modalVisible, cerrarModal, pacientes, setPacientes }) => {
             />
           </View>
 
-          {}
           <View style={styles.campo}>
             <Text style={styles.label}>Email de Contacto</Text>
             <TextInput
@@ -140,7 +170,6 @@ const Formulario = ({ modalVisible, cerrarModal, pacientes, setPacientes }) => {
             />
           </View>
 
-          {}
           <View style={styles.campo}>
             <Text style={styles.label}>Teléfono de Contacto</Text>
             <TextInput
@@ -153,7 +182,6 @@ const Formulario = ({ modalVisible, cerrarModal, pacientes, setPacientes }) => {
             />
           </View>
 
-          {}
           <View style={styles.campo}>
             <Text style={styles.label}>Fecha de la Cita</Text>
 
@@ -189,7 +217,6 @@ const Formulario = ({ modalVisible, cerrarModal, pacientes, setPacientes }) => {
             )}
           </View>
 
-          {}
           <View style={styles.campo}>
             <Text style={styles.label}>Síntomas</Text>
             <TextInput
@@ -204,7 +231,9 @@ const Formulario = ({ modalVisible, cerrarModal, pacientes, setPacientes }) => {
           </View>
 
           <Pressable style={styles.btnNuevaCita} onPress={handleCita}>
-            <Text style={styles.btnNuevaCitaTexto}>Guardar Cita</Text>
+            <Text style={styles.btnNuevaCitaTexto}>
+              {pacienteObj?.id ? 'Editar Paciente' : 'Agregar Paciente'}
+            </Text>
           </Pressable>
         </ScrollView>
       </SafeAreaView>
@@ -227,82 +256,82 @@ const webDateInputStyle = {
 const styles = StyleSheet.create({
   formulario: {
     backgroundColor: '#6D28D9',
-    flex: 1,
+    flex: 1
   },
   titulo: {
     fontSize: 30,
     fontWeight: '600',
     textAlign: 'center',
     marginTop: 30,
-    color: '#FFF',
+    color: '#FFF'
   },
   tituloBold: {
-    fontWeight: '900',
+    fontWeight: '900'
   },
   campo: {
     marginTop: 10,
-    marginHorizontal: 30,
+    marginHorizontal: 30
   },
-  label: {
-    color: '#FFF',
-    marginBottom: 10,
-    marginTop: 15,
-    fontSize: 20,
-    fontWeight: '600',
+  label: { 
+    color: '#FFF', 
+    marginBottom: 10, 
+    marginTop: 15, 
+    fontSize: 20, 
+    fontWeight: '600' 
   },
-  input: {
-    backgroundColor: '#FFF',
-    padding: 15,
-    borderRadius: 10,
-    fontSize: 16,
-    color: '#111827',
-  },
-  textArea: {
-    height: 100,
-    textAlignVertical: 'top',
-  },
-  btnCancelar: {
-    marginVertical: 30,
-    backgroundColor: '#5827A4',
-    marginHorizontal: 30,
-    padding: 15,
-    borderRadius: 10,
-  },
-  btnCancelarTexto: {
-    color: '#FFF',
-    textAlign: 'center',
-    fontWeight: '900',
-    fontSize: 16,
-    textTransform: 'uppercase',
-  },
-  btnNuevaCita: {
-    marginVertical: 50,
-    backgroundColor: '#F59E0B',
-    paddingVertical: 15,
-    marginHorizontal: 30,
-    borderRadius: 10,
-  },
-  btnNuevaCitaTexto: {
-    color: '#5827A4',
-    textAlign: 'center',
-    fontWeight: '900',
-    fontSize: 16,
-    textTransform: 'uppercase',
-  },
-  inputPicker: {
-    backgroundColor: '#FFF',
-    padding: 15,
-    borderRadius: 10,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  inputText: {
-    fontSize: 16,
-    color: '#111827',
-  },
-  iconoCalendario: {
-    fontSize: 18,
+  input: { 
+    backgroundColor: '#FFF', 
+    padding: 15, 
+    borderRadius: 10, 
+    fontSize: 16, 
+    color: '#111827' 
+    },
+  textArea: { 
+    height: 100, 
+    textAlignVertical: 'top' 
+    },
+  btnCancelar: { 
+    marginVertical: 30, 
+    backgroundColor: '#5827A4', 
+    marginHorizontal: 30, 
+    padding: 15, 
+    borderRadius: 10 
+    },
+  btnCancelarTexto: { 
+    color: '#FFF', 
+    textAlign: 'center', 
+    fontWeight: '900', 
+    fontSize: 16, 
+    textTransform:'uppercase' 
+    },
+  btnNuevaCita: { 
+    marginVertical: 50, 
+    backgroundColor: '#F59E0B', 
+    paddingVertical: 15, 
+    marginHorizontal: 30, 
+    borderRadius: 10 
+    },
+  btnNuevaCitaTexto: { 
+    color: '#5827A4', 
+    textAlign: 'center', 
+    fontWeight: '900', 
+    fontSize: 16, 
+    textTransform: 'uppercase' 
+    },
+  inputPicker: { 
+    backgroundColor: '#FFF', 
+    padding: 15, 
+    borderRadius: 10, 
+    flexDirection: 'row', 
+    justifyContent: 'space-between', 
+    alignItems: 'center' 
+    },
+  inputText: { 
+    fontSize: 16, 
+    color: '#111827' 
+    },
+  iconoCalendario: { 
+  fontSize: 18 
   },
 });
 
